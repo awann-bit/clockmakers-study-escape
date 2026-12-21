@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Clockmaker's Study — Escape Room</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:#0b0e18;color:#f0e6d2;font-family:Georgia,'Times New Roman',serif;overflow:hidden;
+    background-image:radial-gradient(1200px 700px at 50% -10%,#1d2745 0%,#0b0e18 60%)}
+  #app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:10px 14px;gap:8px}
+  /* ---------- HUD ---------- */
+  #hud{display:flex;align-items:center;gap:14px;background:linear-gradient(180deg,#2a1d12,#1c130b);
+    border:1px solid #6b4f2a;border-radius:10px;padding:7px 16px;box-shadow:0 4px 18px rgba(0,0,0,.55)}
+  #hud .title{font-size:19px;letter-spacing:2px;color:#e8c97a;text-transform:uppercase;white-space:nowrap}
+  #hud .title small{display:block;font-size:10px;letter-spacing:3px;color:#b39b6b}
+  .stat{margin-left:auto;text-align:center;min-width:86px}
+  .stat .lab{font-size:10px;letter-spacing:2px;color:#b39b6b;text-transform:uppercase}
+  .stat .val{font-size:24px;color:#fff3d6;font-variant-numeric:tabular-nums;line-height:1.05}
+  #timerVal.danger{color:#ff7a6b;animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.45}}
+  .hbtn{background:#3a2817;color:#e8c97a;border:1px solid #8a6a38;border-radius:8px;padding:8px 13px;
+    font-family:inherit;font-size:14px;cursor:pointer;transition:.15s}
+  .hbtn:hover{background:#54391d;color:#ffe9b0}
+  /* ---------- layout ---------- */
+  #mid{display:flex;gap:10px;flex:1;min-height:0}
+  #stage{position:relative;flex:1;border:2px solid #6b4f2a;border-radius:12px;overflow:hidden;
+    box-shadow:0 10px 40px rgba(0,0,0,.7),inset 0 0 80px rgba(0,0,0,.45);background:#141a2e}
+  #scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hotspot{fill:rgba(255,215,130,0);stroke:rgba(255,215,130,0);stroke-width:2.5;stroke-dasharray:7 5;cursor:pointer;transition:.15s}
+  .hotspot:hover{fill:rgba(255,215,130,.10);stroke:rgba(255,215,130,.95)}
+  #tooltip{position:absolute;pointer-events:none;background:rgba(20,13,6,.92);border:1px solid #c9a24d;color:#ffe9b0;
+    padding:4px 11px;border-radius:20px;font-size:14px;letter-spacing:1px;opacity:0;transition:opacity .12s;z-index:30;white-space:nowrap}
+  #vignette{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 130px rgba(0,0,0,.55);border-radius:12px}
+  /* ---------- journal ---------- */
+  #journal{width:252px;flex:none;background:linear-gradient(180deg,#241809,#180f05);border:1px solid #6b4f2a;
+    border-radius:12px;padding:13px 15px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+  #journal h2{font-size:14px;letter-spacing:3px;color:#e8c97a;text-transform:uppercase;border-bottom:1px solid #6b4f2a;padding-bottom:7px}
+  #objective{background:rgba(232,201,122,.10);border-left:3px solid #e8c97a;padding:8px 10px;border-radius:0 8px 8px 0;font-size:15px;line-height:1.35}
+  #objective .lab{font-size:10px;letter-spacing:2px;color:#b39b6b;text-transform:uppercase}
+  #log{flex:1;overflow-y:auto;font-size:13.5px;line-height:1.45;color:#d9c9a8;display:flex;flex-direction:column;gap:7px;padding-right:3px}
+  #log div{border-bottom:1px dotted rgba(179,155,107,.35);padding-bottom:6px}
+  #log b{color:#ffe9b0}
+  #hintBtn{width:100%;padding:10px;font-size:15px}
+  /* ---------- bottom ---------- */
+  #bottom{display:flex;gap:10px;align-items:stretch}
+  #narrate{flex:1;background:rgba(18,12,5,.9);border:1px solid #6b4f2a;border-radius:10px;padding:9px 16px;
+    font-size:16.5px;font-style:italic;color:#f5e9cd;display:flex;align-items:center;min-height:52px;line-height:1.35}
+  #inventory{display:flex;gap:8px;align-items:center;background:linear-gradient(180deg,#2a1d12,#1c130b);
+    border:1px solid #6b4f2a;border-radius:10px;padding:7px 12px}
+  #inventory .lab{font-size:10px;letter-spacing:2px;color:#b39b6b;text-transform:uppercase;writing-mode:vertical-rl;transform:rotate(180deg)}
+  .slot{width:64px;height:64px;border:2px solid #57401f;border-radius:10px;background:radial-gradient(circle at 50% 35%,#3d2b16,#211507);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;transition:.15s;position:relative}
+  .slot svg{width:34px;height:34px}
+  .slot .nm{font-size:9.5px;color:#d9c9a8;letter-spacing:.4px;text-align:center;line-height:1}
+  .slot.empty{cursor:default;opacity:.55}
+  .slot.filled:hover{border-color:#c9a24d;transform:translateY(-2px)}
+  .slot.selected{border-color:#ffd982;box-shadow:0 0 14px rgba(255,217,130,.75);background:radial-gradient(circle at 50% 35%,#5c421f,#2e1e0a)}
+  /* ---------- overlays / modals ---------- */
+  .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:40;
+    background:radial-gradient(ellipse at center,rgba(5,6,14,.28) 0%,rgba(5,6,14,.78) 100%)}
+  .overlay.open{display:flex}
+  .panel{background:linear-gradient(180deg,#2e2010,#1a1106);border:2px solid #c9a24d;border-radius:16px;
+    padding:26px 34px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.85);max-width:620px}
+  @keyframes pop{from{transform:scale(.92);opacity:0}}
+  .panel h1{font-size:52px;letter-spacing:3px;color:#ffe9b0;text-shadow:0 3px 0 #6b4f2a,0 8px 28px rgba(0,0,0,.8);line-height:1.08}
+  .panel h2{font-size:30px;color:#ffe9b0;letter-spacing:2px;margin-bottom:8px}
+  .panel p{font-size:16.5px;line-height:1.55;color:#e9dcbc;margin:10px 0}
+  .bigbtn{background:linear-gradient(180deg,#a87f33,#7c5a1e);color:#fff6dd;border:1px solid #ffd982;border-radius:12px;
+    padding:14px 42px;font-family:inherit;font-size:20px;letter-spacing:2px;cursor:pointer;margin-top:14px;transition:.15s;
+    box-shadow:0 6px 22px rgba(0,0,0,.6)}
+  .bigbtn:hover{filter:brightness(1.18);transform:translateY(-1px)}
+  .keys{font-size:13px;color:#b39b6b;margin-top:14px;letter-spacing:1px}
+  .grade{font-size:96px;color:#ffd982;line-height:1;text-shadow:0 0 34px rgba(255,217,130,.65)}
+  .endstats{display:flex;gap:26px;justify-content:center;margin:14px 0 4px}
+  .endstats .lab{font-size:10px;letter-spacing:2px;color:#b39b6b;text-transform:uppercase}
+  .endstats .val{font-size:27px;color:#fff3d6}
+  /* keypad */
+  #keypadBox{background:linear-gradient(180deg,#3a3f4a,#22262f);border:2px solid #8b93a5;border-radius:16px;padding:20px 24px;width:300px}
+  #kpDisplay{background:#0d2417;border:2px inset #000;border-radius:8px;color:#7dffb0;font-family:'Courier New',monospace;
+    font-size:38px;letter-spacing:14px;padding:8px 0 8px 14px;margin-bottom:14px;text-shadow:0 0 12px rgba(125,255,176,.8);min-height:62px}
+  #kpDisplay.err{color:#ff7a6b;text-shadow:0 0 12px rgba(255,122,107,.8)}
+  .kpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  .kpBtn{background:linear-gradient(180deg,#565d6e,#343a47);color:#eef2fa;border:1px solid #98a2b8;border-radius:10px;
+    font-size:24px;padding:13px 0;cursor:pointer;font-family:inherit;transition:.1s}
+  .kpBtn:hover{filter:brightness(1.25)} .kpBtn:active{transform:translateY(2px)}
+  .kpBtn.wide{font-size:16px;letter-spacing:1px}
+  /* dial */
+  .dialRow{display:flex;gap:20px;justify-content:center;margin:16px 0}
+  .wheel{display:flex;flex-direction:column;align-items:center;gap:7px}
+  .wheel .num{width:78px;height:92px;border-radius:14px;background:radial-gradient(circle at 50% 30%,#6e7686,#2c313c 75%);
+    border:2px solid #c9a24d;color:#fff6dd;font-size:56px;display:flex;align-items:center;justify-content:center;
+    box-shadow:inset 0 -14px 22px rgba(0,0,0,.65),0 8px 20px rgba(0,0,0,.6);font-variant-numeric:tabular-nums}
+  .wheel button{width:78px;padding:5px 0;font-size:19px;background:#3a2817;color:#ffd982;border:1px solid #8a6a38;border-radius:8px;cursor:pointer}
+  .wheel button:hover{background:#54391d}
+  /* paper note / book list */
+  .paper{background:linear-gradient(180deg,#f3e5c3,#e2cd9c);color:#3d2c12;border-radius:6px;padding:26px 32px;
+    font-size:19px;line-height:1.65;font-style:italic;box-shadow:0 18px 50px rgba(0,0,0,.8);max-width:470px;transform:rotate(-1.2deg)}
+  .paper .sig{text-align:right;margin-top:14px;font-size:17px}
+  .bookRow{display:flex;align-items:center;gap:13px;text-align:left;padding:6px 4px;border-bottom:1px dotted rgba(179,155,107,.4);font-size:16px}
+  .spine{width:22px;height:40px;border-radius:3px;flex:none;box-shadow:inset -4px 0 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:#fff6dd;font-weight:bold}
+  .closeX{margin-top:16px}
+  .shake{animation:shake .4s}
+  @keyframes shake{20%{transform:translateX(-8px)}45%{transform:translateX(8px)}70%{transform:translateX(-5px)}90%{transform:translateX(4px)}}
+  @media (max-width:900px){#journal{display:none}.panel h1{font-size:36px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="title">The Clockmaker's Study<small>An Escape Room</small></div>
+    <div class="stat"><div class="lab">Time Left</div><div class="val" id="timerVal">12:00</div></div>
+    <div class="stat" style="margin-left:0"><div class="lab">Score</div><div class="val" id="scoreVal">1000</div></div>
+    <div class="stat" style="margin-left:0"><div class="lab">Hints</div><div class="val" id="hintVal">0</div></div>
+    <button class="hbtn" id="pauseBtn" title="Pause (P)">&#10073;&#10073; Pause</button>
+    <button class="hbtn" id="muteBtn" title="Mute (M)">&#128266; Sound</button>
+    <button class="hbtn" id="restartBtn" title="Restart">&#8635; Restart</button>
+  </div>
+
+  <div id="mid">
+    <div id="stage">
+      <svg id="scene" viewBox="0 0 1280 796" preserveAspectRatio="xMidYMid slice" aria-label="The clockmaker's study">
+        <defs>
+          <linearGradient id="wallG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#4a3b2c"/><stop offset=".55" stop-color="#5d4a36"/><stop offset="1" stop-color="#43331f"/>
+          </linearGradient>
+          <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#5a3d22"/><stop offset="1" stop-color="#2e1d0e"/>
+          </linearGradient>
+          <linearGradient id="woodG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#7a552e"/><stop offset=".5" stop-color="#5f3f1f"/><stop offset="1" stop-color="#472c12"/>
+          </linearGradient>
+          <linearGradient id="woodD" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#54381a"/><stop offset="1" stop-color="#33200c"/>
+          </linearGradient>
+          <linearGradient id="nightG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#0a1230"/><stop offset=".6" stop-color="#16255c"/><stop offset="1" stop-color="#24377a"/>
+          </linearGradient>
+          <radialGradient id="lampGlow" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/><stop offset=".45" stop-color="#ffb85c" stop-opacity=".32"/>
+            <stop offset="1" stop-color="#ffb85c" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="fireGlow" cx=".5" cy=".65" r=".55">
+            <stop offset="0" stop-color="#fff0b0"/><stop offset=".4" stop-color="#ff9a3c"/><stop offset="1" stop-color="#c33d0a" stop-opacity=".15"/>
+          </radialGradient>
+          <linearGradient id="brassG" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f2d98c"/><stop offset=".5" stop-color="#c9a24d"/><stop offset="1" stop-color="#8a6a28"/>
+          </linearGradient>
+          <linearGradient id="steelG" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#7d8595"/><stop offset=".5" stop-color="#4a505e"/><stop offset="1" stop-color="#2c313c"/>
+          </linearGradient>
+          <linearGradient id="curtainG" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#5e1420"/><stop offset=".5" stop-color="#8c2233"/><stop offset="1" stop-color="#4c0f1a"/>
+          </linearGradient>
+          <linearGradient id="doorLight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#ffca6a"/>
+          </linearGradient>
+          <pattern id="wallpaper" width="46" height="46" patternUnits="userSpaceOnUse">
+            <path d="M23 6 L30 23 L23 40 L16 23 Z" fill="none" stroke="#6e5a40" stroke-width="1.1" opacity=".5"/>
+            <circle cx="23" cy="23" r="2.4" fill="#7d684a" opacity=".55"/>
+          </pattern>
+          <pattern id="rugP" width="38" height="38" patternUnits="userSpaceOnUse">
+            <path d="M19 3 L35 19 L19 35 L3 19 Z" fill="none" stroke="#c9a24d" stroke-width="1.4" opacity=".6"/>
+            <circle cx="19" cy="19" r="3" fill="#e8c97a" opacity=".7"/>
+          </pattern>
+        </defs>
+
+        <!-- ======== WALL & FLOOR ======== -->
+        <rect x="0" y="0" width="1280" height="552" fill="url(#wallG)"/>
+        <rect x="0" y="0" width="1280" height="432" fill="url(#wallpaper)"/>
+        <rect x="0" y="424" width="1280" height="10" fill="#2e1f0f"/>
+        <g fill="url(#woodD)" stroke="#241605" stroke-width="2">
+          <rect x="14" y="442" width="150" height="96"/><rect x="184" y="442" width="150" height="96"/>
+          <rect x="354" y="442" width="150" height="96"/><rect x="524" y="442" width="150" height="96"/>
+          <rect x="694" y="442" width="150" height="96"/><rect x="864" y="442" width="150" height="96"/>
+          <rect x="1034" y="442" width="150" height="96"/>
+        </g>
+        <g fill="none" stroke="#6e4f28" stroke-width="1.6" opacity=".8">
+          <rect x="28" y="456" width="122" height="68"/><rect x="198" y="456" width="122" height="68"/>
+          <rect x="368" y="456" width="122" height="68"/><rect x="538" y="456" width="122" height="68"/>
+          <rect x="708" y="456" width="122" height="68"/><rect x="878" y="456" width="122" height="68"/>
+          <rect x="1048" y="456" width="122" height="68"/>
+        </g>
+        <rect x="0" y="540" width="1280" height="14" fill="#1d1206"/>
+        <polygon points="0,554 1280,554 1280,796 0,796" fill="url(#floorG)"/>
+        <g stroke="#1d1206" stroke-width="2.4" opacity=".75">
+          <line x1="0" y1="588" x2="1280" y2="588"/><line x1="0" y1="632" x2="1280" y2="632"/><line x1="0" y1="688" x2="1280" y2="688"/><line x1="0" y1="752" x2="1280" y2="752"/>
+          <line x1="180" y1="554" x2="70" y2="796"/><line x1="420" y1="554" x2="372" y2="796"/>
+          <line x1="640" y1="554" x2="640" y2="796"/><line x1="860" y1="554" x2="908" y2="796"/>
+          <line x1="1100" y1="554" x2="1210" y2="796"/>
+        </g>
+        <!-- rug -->
+        <polygon points="350,642 960,642 1040,776 270,776" fill="#6e1a26"/>
+        <polygon points="350,642 960,642 1040,776 270,776" fill="url(#rugP)"/>
+        <polygon points="378,656 936,656 1002,760 312,760" fill="none" stroke="#c9a24d" stroke-width="3"/>
+        <polygon points="928,642 960,642 1040,776 996,776" fill="#571420" opacity=".85"/>
+
+        <!-- ======== WINDOW (rainy night) ======== -->
+        <g>
+          <path d="M78 368 L78 128 Q78 58 162 58 Q246 58 246 128 L246 368 Z" fill="url(#nightG)" stroke="#2e1f0f" stroke-width="10"/>
+          <circle cx="202" cy="116" r="24" fill="#f4ecd2"/>
+          <circle cx="202" cy="116" r="38" fill="#f4ecd2" opacity=".16"/>
+          <circle cx="194" cy="108" r="5" fill="#d9cfae"/><circle cx="210" cy="124" r="4" fill="#d9cfae"/>
+          <g fill="#fff">
+            <circle cx="112" cy="96" r="2"/><circle cx="146" cy="140" r="1.6"/><circle cx="104" cy="180" r="1.8"/>
+            <circle cx="228" cy="176" r="1.6"/><circle cx="160" cy="82" r="1.5"/><circle cx="122" cy="240" r="1.4"/>
+          </g>
+          <polygon points="78,330 140,268 196,312 246,276 246,368 78,368" fill="#0a1030" opacity=".85"/>
+          <g stroke="#a9c6ff" stroke-width="1.7" opacity=".65" stroke-linecap="round">
+            <line x1="104" y1="150" x2="96" y2="182"/><line x1="138" y1="118" x2="130" y2="150"/>
+            <line x1="176" y1="196" x2="168" y2="228"/><line x1="218" y1="220" x2="210" y2="252"/>
+            <line x1="118" y1="262" x2="110" y2="294"/><line x1="156" y1="300" x2="148" y2="332"/>
+            <line x1="206" y1="150" x2="198" y2="182"/><line x1="96" y1="318" x2="88" y2="346"/>
+          </g>
+          <line x1="162" y1="62" x2="162" y2="368" stroke="#2e1f0f" stroke-width="7"/>
+          <line x1="80" y1="214" x2="244" y2="214" stroke="#2e1f0f" stroke-width="7"/>
+          <path d="M52 44 Q92 44 96 130 Q100 260 84 386 L44 386 Q56 220 52 44Z" fill="url(#curtainG)"/>
+          <path d="M272 44 Q232 44 228 130 Q224 260 240 386 L280 386 Q268 220 272 44Z" fill="url(#curtainG)"/>
+          <rect x="38" y="32" width="248" height="12" rx="6" fill="url(#brassG)"/>
+          <rect x="62" y="366" width="200" height="14" rx="3" fill="url(#woodG)"/>
+        </g>
+
+        <!-- ======== BOOKSHELF ======== -->
+        <g>
+          <rect x="298" y="96" width="188" height="352" rx="6" fill="url(#woodD)" stroke="#1d1206" stroke-width="3"/>
+          <rect x="310" y="108" width="164" height="328" fill="#241605"/>
+          <!-- shelf rows generated by script into #booksG -->
+          <g id="booksG"></g>
+          <g fill="url(#woodG)"><rect x="306" y="186" width="172" height="10"/><rect x="306" y="266" width="172" height="10"/>
+          <rect x="306" y="346" width="172" height="10"/><rect x="306" y="426" width="172" height="10"/></g>
+          <!-- globe on top -->
+          <circle cx="392" cy="66" r="27" fill="#2c5f7c"/><path d="M372 52 Q392 40 408 56 Q396 66 380 62Z" fill="#7fae5c"/>
+          <path d="M376 82 Q394 92 410 78 Q398 96 382 90Z" fill="#7fae5c"/>
+          <path d="M392 93 L392 100 M374 100 L410 100" stroke="url(#brassG)" stroke-width="5"/>
+        </g>
+
+        <!-- ======== VENT ======== -->
+        <g id="ventG">
+          <rect x="494" y="60" width="88" height="66" rx="5" fill="#333a46" stroke="#14181f" stroke-width="3"/>
+          <g id="ventCover">
+            <g stroke="#596274" stroke-width="6" stroke-linecap="round">
+              <line x1="505" y1="78" x2="571" y2="78"/><line x1="505" y1="93" x2="571" y2="93"/>
+              <line x1="505" y1="108" x2="571" y2="108"/>
+            </g>
+            <g fill="#c9cedb"><circle cx="502" cy="68" r="4"/><circle cx="574" cy="68" r="4"/>
+            <circle cx="502" cy="118" r="4"/><circle cx="574" cy="118" r="4"/></g>
+          </g>
+          <g id="ventOpen" style="display:none">
+            <rect x="502" y="68" width="72" height="50" fill="#05070c"/>
+            <rect x="524" y="82" width="30" height="24" rx="4" fill="#8c2233" stroke="#f2d98c" stroke-width="2"/>
+          </g>
+        </g>
+
+        <!-- ======== BIG WALL CLOCK (stopped) ======== -->
+        <g>
+          <rect x="618" y="238" width="76" height="150" rx="10" fill="url(#woodD)" stroke="#1d1206" stroke-width="3"/>
+          <rect x="632" y="252" width="48" height="118" rx="6" fill="#10182e" stroke="#6b4f2a" stroke-width="2"/>
+          <line x1="656" y1="258" x2="656" y2="330" stroke="url(#brassG)" stroke-width="4"/>
+          <circle cx="656" cy="344" r="17" fill="url(#brassG)" stroke="#6b4f2a" stroke-width="2"/>
+          <circle cx="656" cy="150" r="102" fill="url(#woodG)" stroke="#1d1206" stroke-width="4"/>
+          <circle cx="656" cy="150" r="88" fill="#f3e8cd" stroke="#8a6a38" stroke-width="3"/>
+          <g id="clockFace"></g>
+          <!-- hands stopped at 11:47 -->
+          <line x1="656" y1="150" x2="649" y2="96" stroke="#241605" stroke-width="9" stroke-linecap="round"/>
+          <line x1="656" y1="150" x2="584" y2="135" stroke="#241605" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="656" cy="150" r="9" fill="url(#brassG)" stroke="#241605" stroke-width="2"/>
+          <path d="M656 44 L668 26 L644 26Z" fill="url(#brassG)"/>
+        </g>
+
+        <!-- ======== PAINTING ======== -->
+        <g>
+          <rect x="792" y="82" width="196" height="158" rx="4" fill="url(#brassG)" stroke="#5c4218" stroke-width="3"/>
+          <rect x="804" y="94" width="172" height="134" fill="#a8c8e0"/>
+          <circle cx="930" cy="126" r="19" fill="#f7d774"/>
+          <polygon points="804,228 872,150 930,206 976,164 976,228" fill="#4a6e42"/>
+          <polygon points="804,228 852,182 916,228" fill="#37552f"/>
+          <polygon points="856,168 872,150 888,168 876,164 866,170" fill="#f4f0e4"/>
+          <path d="M804 216 Q850 202 900 214 Q940 222 976 210 L976 228 L804 228Z" fill="#7fa8c8" opacity=".8"/>
+          <g><circle cx="826" cy="112" r="7" fill="#a31621"/><circle cx="848" cy="112" r="7" fill="#1d4e9e"/>
+          <circle cx="870" cy="112" r="7" fill="#d9a41e"/></g>
+          <rect x="866" y="244" width="48" height="13" rx="2" fill="url(#brassG)"/>
+        </g>
+
+        <!-- wall sconce -->
+<g><circle cx="1022" cy="300" r="52" fill="url(#lampGlow)"/><polygon points="1006,324 1038,324 1030,296 1014,296" fill="#f3e8cd" stroke="#c9a24d" stroke-width="2"/><rect x="1018" y="322" width="8" height="20" fill="url(#brassG)"/></g>
+          <g fill="#f3e8cd"><rect x="380" y="66" width="8" height="16"/><rect x="426" y="52" width="8" height="16"/>
+          <rect x="472" y="66" width="8" height="16"/></g>
+        </g>
+
+        <!-- ======== FIREPLACE ======== -->
+        <g>
+          <rect x="508" y="404" width="296" height="20" rx="4" fill="url(#woodG)" stroke="#241605" stroke-width="2"/>
+          <rect x="524" y="424" width="264" height="128" fill="#5c4632" stroke="#33241a" stroke-width="3"/>
+          <g stroke="#43301f" stroke-width="2" opacity=".8">
+            <line x1="524" y1="456" x2="788" y2="456"/><line x1="524" y1="488" x2="788" y2="488"/><line x1="524" y1="520" x2="788" y2="520"/>
+            <line x1="590" y1="424" x2="590" y2="456"/><line x1="722" y1="424" x2="722" y2="456"/>
+            <line x1="656" y1="456" x2="656" y2="488"/><line x1="590" y1="488" x2="590" y2="520"/><line x1="722" y1="488" x2="722" y2="520"/>
+          </g>
+          <path d="M588 552 L588 478 Q588 440 656 440 Q724 440 724 478 L724 552Z" fill="#140b04"/>
+          <ellipse cx="656" cy="512" rx="62" ry="42" fill="url(#fireGlow)"/>
+          <g><rect x="612" y="526" width="88" height="15" rx="7" fill="#4a2c12" transform="rotate(-5 656 533)"/>
+          <rect x="618" y="514" width="78" height="13" rx="6" fill="#5f3a18" transform="rotate(6 656 520)"/></g>
+          <path d="M656 452 Q676 492 664 522 Q656 536 646 522 Q634 492 656 452Z" fill="#ffb03a"/>
+          <path d="M656 480 Q668 504 660 524 Q652 532 646 522 Q640 502 656 480Z" fill="#ffe28a"/>
+          <!-- mantel clocks + candlesticks -->
+          <g><circle cx="556" cy="378" r="25" fill="#f3e8cd" stroke="url(#brassG)" stroke-width="6"/>
+          <line x1="556" y1="378" x2="556" y2="362" stroke="#241605" stroke-width="3.4"/>
+          <line x1="556" y1="378" x2="568" y2="384" stroke="#241605" stroke-width="3"/></g>
+          <g><rect x="740" y="356" width="34" height="48" rx="5" fill="url(#woodG)" stroke="#241605" stroke-width="2"/>
+          <circle cx="757" cy="376" r="13" fill="#f3e8cd"/><line x1="757" y1="376" x2="750" y2="367" stroke="#241605" stroke-width="2.6"/>
+          <line x1="757" y1="376" x2="766" y2="380" stroke="#241605" stroke-width="2.2"/></g>
+          <g fill="#f3e8cd"><rect x="604" y="368" width="9" height="36"/><rect x="700" y="368" width="9" height="36"/></g>
+          <g fill="#ffe9b0"><ellipse cx="608" cy="360" rx="5" ry="9"/><ellipse cx="704" cy="360" rx="5" ry="9"/></g>
+          <circle cx="656" cy="470" r="120" fill="url(#lampGlow)" opacity=".55"/>
+        </g>
+
+        <!-- ======== CABINET (locked drawer) ======== -->
+        <g>
+          <rect x="298" y="456" width="188" height="100" rx="6" fill="url(#woodG)" stroke="#241605" stroke-width="3"/>
+          <rect x="290" y="446" width="204" height="14" rx="4" fill="url(#woodD)"/>
+          <g fill="none" stroke="#33200c" stroke-width="2.4">
+            <rect x="312" y="468" width="74" height="34"/><rect x="398" y="468" width="74" height="34"/>
+            <rect x="312" y="510" width="160" height="34"/>
+          </g>
+          <g fill="url(#brassG)"><circle cx="349" cy="485" r="6"/><circle cx="435" cy="485" r="6"/></g>
+          <g id="drawerClosed">
+            <rect x="372" y="518" width="40" height="10" rx="5" fill="url(#brassG)"/>
+            <circle cx="392" cy="538" r="6" fill="#241605"/><rect x="389.5" y="538" width="5" height="9" fill="#241605"/>
+          </g>
+          <g id="drawerOpen" style="display:none">
+            <polygon points="314,510 470,510 482,538 326,538" fill="#2a1a08" stroke="#6e4f28" stroke-width="2"/><rect x="326" y="538" width="156" height="12" fill="url(#woodD)"/>
+            <rect x="352" y="518" width="66" height="20" rx="3" fill="#e8dcc0" transform="rotate(-3 385 528)"/>
+            <rect x="330" y="524" width="52" height="9" rx="4" fill="#a31621" transform="rotate(8 356 528)"/>
+          </g>
+          <!-- vase on cabinet -->
+          <path d="M352 446 Q340 420 352 402 L376 402 Q388 420 376 446Z" fill="#2c5f7c"/>
+          <g stroke="#4a7c3a" stroke-width="3.4" fill="none"><path d="M364 404 Q350 380 336 374"/>
+          <path d="M364 404 Q366 376 380 366"/><path d="M364 404 Q382 384 396 382"/></g>
+          <g fill="#c94f6d"><circle cx="334" cy="372" r="8"/><circle cx="382" cy="362" r="8"/><circle cx="398" cy="380" r="8"/></g>
+        </g>
+
+        <!-- ======== ARMCHAIR + PLANT ======== -->
+        <g>
+          <path d="M96 552 L96 468 Q96 428 140 428 L196 428 Q240 428 240 468 L240 552Z" fill="#5e2432"/>
+          <path d="M112 540 L112 472 Q112 444 144 444 L192 444 Q224 444 224 472 L224 540Z" fill="#74303f"/>
+          <rect x="84" y="492" width="34" height="62" rx="14" fill="#5e2432"/>
+          <rect x="218" y="492" width="34" height="62" rx="14" fill="#5e2432"/>
+          <rect x="118" y="506" width="100" height="34" rx="12" fill="#8c3d4e"/>
+          <rect x="140" y="462" width="56" height="46" rx="10" fill="#c9a24d" transform="rotate(-6 168 485)"/>
+          <g fill="#2e1f0f"><rect x="104" y="552" width="12" height="18"/><rect x="220" y="552" width="12" height="18"/></g>
+        </g>
+        <g id="plantG">
+          <path d="M262 552 L272 496 L322 496 L332 552Z" fill="#a8542c" stroke="#6e3418" stroke-width="2.4"/>
+          <rect x="266" y="486" width="62" height="16" rx="4" fill="#c06538"/>
+          <ellipse cx="297" cy="490" rx="27" ry="6" fill="#2e1c0c"/>
+          <g stroke="#3f7a34" stroke-width="5" fill="none" stroke-linecap="round">
+            <path d="M297 488 Q272 440 244 428"/><path d="M297 488 Q292 432 306 404"/>
+            <path d="M297 488 Q326 446 352 440"/><path d="M297 488 Q268 462 252 458"/>
+            <path d="M297 488 Q330 468 344 472"/>
+          </g>
+          <g fill="#57a047">
+            <ellipse cx="242" cy="426" rx="17" ry="8" transform="rotate(-32 242 426)"/>
+            <ellipse cx="308" cy="400" rx="9" ry="18" transform="rotate(14 308 400)"/>
+            <ellipse cx="354" cy="438" rx="17" ry="8" transform="rotate(24 354 438)"/>
+            <ellipse cx="250" cy="456" rx="15" ry="7" transform="rotate(-14 250 456)"/>
+            <ellipse cx="346" cy="472" rx="15" ry="7" transform="rotate(12 346 472)"/>
+          </g>
+          <path id="keySparkle" d="M318 478 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3Z" fill="#ffe9b0"/>
+        </g>
+        <!-- sleeping cat on rug -->
+        <g opacity=".95">
+          <ellipse cx="520" cy="718" rx="54" ry="21" fill="#3a3f4a"/>
+          <circle cx="470" cy="708" r="18" fill="#454b58"/>
+          <polygon points="458,696 462,682 470,694" fill="#454b58"/><polygon points="474,694 482,682 484,696" fill="#454b58"/>
+          <path d="M570 716 Q598 704 594 684" fill="none" stroke="#3a3f4a" stroke-width="9" stroke-linecap="round"/>
+          <path d="M460 708 Q465 712 470 708" stroke="#14181f" stroke-width="2.4" fill="none"/>
+        </g>
+
+        <!-- ======== WORKBENCH / DESK ======== -->
+        <g>
+          <rect x="716" y="452" width="300" height="18" rx="4" fill="url(#woodG)" stroke="#241605" stroke-width="2.4"/>
+          <rect x="730" y="470" width="20" height="86" fill="url(#woodD)"/><rect x="982" y="470" width="20" height="86" fill="url(#woodD)"/>
+          <rect x="742" y="470" width="248" height="34" fill="url(#woodD)" stroke="#241605" stroke-width="2"/>
+          <g fill="url(#brassG)"><circle cx="806" cy="487" r="6"/><circle cx="926" cy="487" r="6"/></g>
+          <!-- lamp -->
+          <circle cx="762" cy="392" r="104" fill="url(#lampGlow)"/>
+          <path d="M762 452 L762 404 M762 404 L788 380" stroke="#241605" stroke-width="7" stroke-linecap="round"/>
+          <polygon points="768,356 812,356 798,392 782,392" fill="#1e5c46" stroke="#0f3527" stroke-width="2.4"/>
+          <ellipse cx="790" cy="392" rx="17" ry="6" fill="#ffe9b0"/>
+          <ellipse cx="762" cy="454" rx="26" ry="7" fill="#241605"/>
+          <!-- gears & tools on desk -->
+          <g id="deskGears"></g>
+          <rect x="846" y="424" width="74" height="28" rx="3" fill="#e8dcc0" transform="rotate(-4 883 438)"/>
+          <g stroke="#8a7a58" stroke-width="2"><line x1="854" y1="433" x2="910" y2="429"/><line x1="855" y1="441" x2="904" y2="437"/></g>
+          <circle cx="882" cy="438" r="13" fill="none" stroke="url(#brassG)" stroke-width="3.4"/>
+          <g><rect x="938" y="398" width="46" height="54" rx="6" fill="url(#woodG)" stroke="#241605" stroke-width="2"/>
+          <circle cx="961" cy="420" r="16" fill="#f3e8cd"/><line x1="961" y1="420" x2="961" y2="408" stroke="#241605" stroke-width="3"/>
+          <line x1="961" y1="420" x2="970" y2="426" stroke="#241605" stroke-width="2.6"/></g>
+          <g stroke="#c9cedb" stroke-width="4" stroke-linecap="round"><line x1="818" y1="446" x2="844" y2="434"/></g>
+          <rect x="806" y="440" width="18" height="10" rx="4" fill="#a31621" transform="rotate(-24 815 445)"/>
+          <!-- chair -->
+          <g><rect x="848" y="512" width="76" height="14" rx="5" fill="url(#woodG)"/>
+          <rect x="852" y="526" width="11" height="42" fill="url(#woodD)"/><rect x="909" y="526" width="11" height="42" fill="url(#woodD)"/>
+          <path d="M852 512 L852 462 M920 512 L920 462 M852 478 L920 478" stroke="url(#woodD)" stroke-width="9"/></g>
+        </g>
+
+        <!-- ======== SAFE ======== -->
+        <g>
+          <rect x="1028" y="404" width="104" height="150" rx="10" fill="url(#steelG)" stroke="#14181f" stroke-width="3.4"/>
+          <g id="safeClosed">
+            <rect x="1040" y="416" width="80" height="126" rx="8" fill="none" stroke="#14181f" stroke-width="2.6"/>
+            <circle cx="1080" cy="462" r="27" fill="#22262f" stroke="url(#brassG)" stroke-width="4"/>
+            <g id="safeTicks"></g>
+            <circle cx="1080" cy="462" r="8" fill="url(#brassG)"/>
+            <path d="M1080 462 L1080 440" stroke="#ffe9b0" stroke-width="4" stroke-linecap="round"/>
+            <g stroke="url(#brassG)" stroke-width="7" stroke-linecap="round">
+              <line x1="1052" y1="514" x2="1108" y2="514"/><line x1="1080" y1="500" x2="1080" y2="528"/>
+            </g>
+            <circle cx="1080" cy="514" r="9" fill="url(#brassG)"/>
+          </g>
+          <g id="safeOpen" style="display:none">
+            <rect x="1040" y="416" width="80" height="126" rx="8" fill="#05070c"/>
+            <rect x="1052" y="500" width="56" height="30" fill="#8a6a28"/>
+            <circle cx="1080" cy="470" r="17" fill="url(#brassG)"/>
+            <path d="M1068 470 a12 12 0 0 1 24 0" fill="none" stroke="url(#brassG)" stroke-width="5"/>
+            <polygon points="1028,404 992,424 992,560 1028,554" fill="url(#steelG)" stroke="#14181f" stroke-width="3"/>
+            <circle cx="1008" cy="482" r="19" fill="#22262f" stroke="url(#brassG)" stroke-width="3.4"/>
+          </g>
+        </g>
+
+        <!-- ======== FUSE BOX + KEYPAD (wall by door) ======== -->
+        <g>
+          <rect x="1052" y="150" width="66" height="92" rx="7" fill="#3d434f" stroke="#14181f" stroke-width="3"/>
+          <rect x="1061" y="160" width="48" height="52" rx="4" fill="#22262f"/>
+          <g id="fuseSlot"><rect x="1076" y="172" width="18" height="28" rx="4" fill="#11141a" stroke="#596274" stroke-width="2"/></g>
+          <circle id="fuseLight" cx="1085" cy="226" r="6" fill="#5a2020"/>
+          <text x="1085" y="146" text-anchor="middle" font-size="13" fill="#d9c9a8" letter-spacing="2">FUSE</text>
+        </g>
+        <g>
+          <rect x="1128" y="292" width="46" height="76" rx="8" fill="#2c313c" stroke="#8b93a5" stroke-width="2.6"/>
+          <rect x="1136" y="301" width="30" height="17" rx="3" fill="#0d2417"/>
+          <circle id="keypadLight" cx="1151" cy="309" r="4.4" fill="#5a2020"/>
+          <g fill="#98a2b8">
+            <circle cx="1141" cy="330" r="4"/><circle cx="1151" cy="330" r="4"/><circle cx="1161" cy="330" r="4"/>
+            <circle cx="1141" cy="343" r="4"/><circle cx="1151" cy="343" r="4"/><circle cx="1161" cy="343" r="4"/>
+            <circle cx="1141" cy="356" r="4"/><circle cx="1151" cy="356" r="4"/><circle cx="1161" cy="356" r="4"/>
+          </g>
+        </g>
+
+        <!-- ======== EXIT DOOR ======== -->
+        <g>
+          <rect x="1182" y="96" width="92" height="458" fill="#140b04"/>
+          <g id="doorGlow" style="display:none">
+            <rect x="1186" y="100" width="84" height="450" fill="url(#doorLight)"/>
+            <polygon points="1186,554 1270,554 1280,796 1100,796" fill="#ffca6a" opacity=".34"/>
+          </g>
+          <g id="doorLeaf">
+            <rect x="1186" y="100" width="84" height="450" fill="url(#woodG)" stroke="#241605" stroke-width="3.4"/>
+            <g fill="none" stroke="#33200c" stroke-width="2.6">
+              <rect x="1198" y="120" width="60" height="128"/><rect x="1198" y="266" width="60" height="128"/>
+              <rect x="1198" y="412" width="60" height="116"/>
+            </g>
+            <circle cx="1202" cy="336" r="9" fill="url(#brassG)" stroke="#5c4218" stroke-width="2"/>
+            <rect x="1178" y="84" width="100" height="16" rx="4" fill="url(#woodD)"/>
+          </g>
+          <g id="chainGroup">
+            <path d="M1184 300 Q1228 330 1272 302" fill="none" stroke="#9aa3b5" stroke-width="7" stroke-dasharray="11 6" stroke-linecap="round"/>
+            <path d="M1184 356 Q1228 386 1272 358" fill="none" stroke="#9aa3b5" stroke-width="7" stroke-dasharray="11 6" stroke-linecap="round"/>
+            <rect x="1212" y="322" width="36" height="42" rx="7" fill="url(#brassG)" stroke="#5c4218" stroke-width="2.6"/>
+            <path d="M1220 322 a10 12 0 0 1 20 0" fill="none" stroke="#c9cedb" stroke-width="6"/>
+            <circle cx="1230" cy="340" r="5.4" fill="#241605"/><rect x="1227.6" y="340" width="4.8" height="10" fill="#241605"/>
+          </g>
+          <rect x="1196" y="52" width="64" height="24" rx="5" fill="#14532d" stroke="#0a2e18" stroke-width="2"/>
+          <text x="1228" y="69" text-anchor="middle" font-size="16" fill="#a7f3c0" letter-spacing="3" font-family="Georgia,serif">EXIT</text>
+        </g>
+
+        <!-- warm / cool light wash -->
+        <ellipse cx="800" cy="400" rx="560" ry="330" fill="url(#lampGlow)" opacity=".34" pointer-events="none"/>
+        <rect x="0" y="0" width="330" height="796" fill="#16255c" opacity=".13" pointer-events="none"/>
+
+        <!-- ======== HOTSPOTS ======== -->
+        <g id="hotspots">
+          <rect class="hotspot" data-id="window" data-label="Rainy Window" x="66" y="52" width="192" height="322" rx="14"/>
+          <rect class="hotspot" data-id="books" data-label="Bookshelf" x="294" y="92" width="196" height="360" rx="10"/>
+          <rect class="hotspot" data-id="vent" data-label="Vent" x="490" y="56" width="96" height="74" rx="8"/>
+          <rect class="hotspot" data-id="clock" data-label="Stopped Wall Clock" x="548" y="40" width="216" height="356" rx="18"/>
+          <rect class="hotspot" data-id="painting" data-label="Painting" x="788" y="78" width="204" height="166" rx="8"/>
+          <rect class="hotspot" data-id="fusebox" data-label="Fuse Box" x="1046" y="140" width="78" height="108" rx="8"/>
+          <rect class="hotspot" data-id="keypad" data-label="Door Keypad" x="1122" y="286" width="58" height="88" rx="8"/>
+          <rect class="hotspot" data-id="door" data-label="Chained Exit Door" x="1180" y="92" width="96" height="464" rx="8"/>
+          <rect class="hotspot" data-id="plant" data-label="Potted Plant" x="236" y="392" width="124" height="168" rx="12"/>
+          <rect class="hotspot" data-id="cabinet" data-label="Cabinet Drawer" x="292" y="442" width="200" height="118" rx="8"/>
+          <rect class="hotspot" data-id="fireplace" data-label="Fireplace" x="504" y="398" width="304" height="158" rx="8"/>
+          <rect class="hotspot" data-id="desk" data-label="Workbench" x="710" y="348" width="312" height="212" rx="8"/>
+          <rect class="hotspot" data-id="safe" data-label="Dial Safe" x="1022" y="398" width="116" height="162" rx="10"/>
+          <rect class="hotspot" data-id="armchair" data-label="Armchair" x="80" y="422" width="176" height="150" rx="14"/>
+          <rect class="hotspot" data-id="rug" data-label="Rug &amp; Cat" x="300" y="636" width="720" height="146" rx="10"/>
+        </g>
+      </svg>
+      <div id="vignette"></div>
+      <div id="tooltip"></div>
+
+      <!-- title -->
+      <div class="overlay" id="titleOverlay">
+        <div class="panel">
+          <div style="font-size:15px;letter-spacing:5px;color:#b39b6b">YOU WAKE UP LOCKED INSIDE</div>
+          <h1>The Clockmaker's<br>Study</h1>
+          <p>Rain hammers the window. Every clock in the room has stopped —<br>
+             except the one counting down your <b style="color:#ffd982">12 minutes</b>.<br>
+             Find the keys, crack the codes hidden in plain sight, and get out.</p>
+          <button class="bigbtn" id="startBtn">&#128273; Begin Escape</button>
+          <div class="keys">Click to examine &nbsp;·&nbsp; H hint &nbsp;·&nbsp; M mute &nbsp;·&nbsp; Esc close &nbsp;·&nbsp; P pause</div>
+        </div>
+      </div>
+
+      <!-- generic modal -->
+      <div class="overlay" id="modalOverlay">
+        <div id="modalContent"></div>
+      </div>
+
+      <!-- pause -->
+      <div class="overlay" id="pauseOverlay">
+        <div class="panel"><h2>&#10073;&#10073; Paused</h2>
+          <p>The clocks hold their breath…</p>
+          <button class="bigbtn" id="resumeBtn">Resume</button></div>
+      </div>
+
+      <!-- ending / game over -->
+      <div class="overlay" id="endOverlay">
+        <div class="panel" id="endPanel"></div>
+      </div>
+    </div>
+
+    <aside id="journal">
+      <h2>&#128214; Journal</h2>
+      <div id="objective"><div class="lab">Objective</div><div id="objectiveText">Escape the study.</div></div>
+      <div id="log"></div>
+      <button class="hbtn" id="hintBtn">&#128161; Hint <span style="color:#b39b6b">(-75 pts)</span></button>
+    </aside>
+  </div>
+
+  <div id="bottom">
+    <div id="narrate">The door clicks shut behind you. Somewhere, a clock begins to tick…</div>
+    <div id="inventory"><div class="lab">Inventory</div><div id="slots" style="display:flex;gap:8px"></div></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================= The Clockmaker's Study =================
+   Puzzle chain:
+   plant soil -> brass key -> cabinet drawer -> screwdriver + note
+   note (crimson/azure/gold) + bookshelf spines (7/2/9) -> safe dial 729 -> exit key
+   screwdriver -> vent -> fuse -> fuse box -> keypad powered
+   stopped clock 11:47 -> keypad 1147 ; exit key -> chain padlock -> escape
+*/
+const $=id=>document.getElementById(id);
+const SVGNS=document.getElementById('scene').namespaceURI;
+function el(tag,attrs,parent){const e=document.createElementNS(SVGNS,tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]); if(parent)parent.appendChild(e); return e;}
+
+/* ---------- build decorative SVG detail ---------- */
+(function buildBooks(){
+  const g=$('booksG');
+  const palette=['#5e4632','#44586e','#5c5a3a','#6e4450','#3f5a52','#71563a','#4e3a5e','#66502e','#39505e','#5e3a2c'];
+  const specials={0:{at:4,color:'#a31621',num:'7',name:'crimson'},
+                  1:{at:2,color:'#1d4e9e',num:'2',name:'azure'},
+                  2:{at:5,color:'#d9a41e',num:'9',name:'gold'}};
+  let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  [186,266,346,426].forEach((base,row)=>{
+    let x=316,i=0;
+    while(x<452){
+      const w=13+rnd()*9, h=54+rnd()*18;
+      const sp=specials[row]&&specials[row].at===i?specials[row]:null;
+      const col=sp?sp.color:palette[Math.floor(rnd()*palette.length)];
+      const lean=(rnd()<.07)?'rotate(-9 '+(x+w/2)+' '+base+')':'';
+      const r=el('rect',{x:x,y:base-h,width:w,height:h,rx:2,fill:col,stroke:'#170d04','stroke-width':1.2,transform:lean},g);
+      el('line',{x1:x+3,y1:base-h+9,x2:x+w-3,y2:base-h+9,stroke:'#e8c97a','stroke-width':1.6,opacity:.75,transform:lean},g);
+      el('line',{x1:x+3,y1:base-9,x2:x+w-3,y2:base-9,stroke:'#e8c97a','stroke-width':1.6,opacity:.75,transform:lean},g);
+      if(sp){const t=el('text',{x:x+w/2,y:base-h/2+7,'text-anchor':'middle','font-size':19,fill:'#fff6dd',
+        'font-family':'Georgia,serif','font-weight':'bold'},g); t.textContent=sp.num;}
+      x+=w+2.5; i++;
+      if(rnd()<.06)x+=12; /* gap */
+    }
+  });
+})();
+(function buildClockFace(){
+  const g=$('clockFace'), cx=656, cy=150;
+  const roman=['XII','I','II','III','IIII','V','VI','VII','VIII','IX','X','XI'];
+  for(let i=0;i<60;i++){
+    const a=i*Math.PI/30, big=i%5===0, r1=big?74:80;
+    el('line',{x1:cx+r1*Math.sin(a),y1:cy-r1*Math.cos(a),x2:cx+85*Math.sin(a),y2:cy-85*Math.cos(a),
+      stroke:'#5c4218','stroke-width':big?3.4:1.4},g);
+  }
+  roman.forEach((n,i)=>{
+    const a=i*Math.PI/6;
+    const t=el('text',{x:cx+60*Math.sin(a),y:cy-60*Math.cos(a)+7,'text-anchor':'middle',
+      'font-size':n.length>2?17:20,fill:'#33200c','font-family':'Georgia,serif','font-weight':'bold'},g);
+    t.textContent=n;
+  });
+  const t=el('text',{x:cx,y:cy+38,'text-anchor':'middle','font-size':12.5,fill:'#8a6a38',
+    'letter-spacing':2,'font-family':'Georgia,serif'},g); t.textContent='TEMPVS FVGIT';
+})();
+(function buildGears(){
+  const g=$('deskGears');
+  [[826,420,17],[856,436,12],[800,440,10]].forEach(([x,y,r])=>{
+    el('circle',{cx:x,cy:y,r:r,fill:'none',stroke:'#c9a24d','stroke-width':7,'stroke-dasharray':'6 5'},g);
+    el('circle',{cx:x,cy:y,r:r-6,fill:'#8a6a28'},g);
+    el('circle',{cx:x,cy:y,r:3.6,fill:'#241605'},g);
+  });
+  const ticks=$('safeTicks');
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;
+    el('line',{x1:1080+19*Math.sin(a),y1:462-19*Math.cos(a),x2:1080+24*Math.sin(a),y2:462-24*Math.cos(a),
+      stroke:'#c9cedb','stroke-width':2.2},ticks);}
+})();
+
+/* ---------- audio (procedural WebAudio) ---------- */
+let AC=null, muted=false;
+function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} }
+  if(AC&&AC.state==='suspended')AC.resume(); return AC; }
+function tone(freq,dur,type,vol,when,slide){
+  if(muted||!audio())return;
+  const t=AC.currentTime+(when||0), o=AC.createOscillator(), g=AC.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(freq,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+  g.gain.setValueAtTime(vol||.14,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t+dur+.02);
+}
+const sfx={
+  click:()=>tone(880,.06,'triangle',.07),
+  pickup:()=>{tone(660,.1,'triangle',.12);tone(990,.14,'triangle',.12,.08);},
+  unlock:()=>{tone(520,.09,'square',.06);tone(780,.16,'triangle',.14,.1);tone(1170,.2,'triangle',.1,.2);},
+  error:()=>tone(160,.28,'sawtooth',.09,0,110),
+  creak:()=>tone(140,.5,'sawtooth',.045,0,86),
+  beep:()=>tone(1240,.07,'square',.05),
+  success:()=>{[523,659,784,1047].forEach((f,i)=>tone(f,.32,'triangle',.14,i*.13));},
+  tick:()=>tone(1900,.03,'square',.018),
+  fire:()=>tone(90,.4,'triangle',.05,0,60)
+};
+
+/* ---------- game state ---------- */
+const ITEMS={
+  brassKey:{name:'Brass Key',icon:'<svg viewBox="0 0 48 48"><circle cx="15" cy="15" r="9" fill="none" stroke="#f2d98c" stroke-width="5"/><line x1="21" y1="21" x2="40" y2="40" stroke="#f2d98c" stroke-width="6" stroke-linecap="round"/><line x1="33" y1="33" x2="40" y2="27" stroke="#f2d98c" stroke-width="5" stroke-linecap="round"/><line x1="38" y1="38" x2="45" y2="32" stroke="#f2d98c" stroke-width="5" stroke-linecap="round"/></svg>'},
+  screwdriver:{name:'Screwdriver',icon:'<svg viewBox="0 0 48 48"><line x1="28" y1="20" x2="43" y2="5" stroke="#c9cedb" stroke-width="5" stroke-linecap="round"/><rect x="8" y="26" width="20" height="12" rx="6" fill="#c22f3d" transform="rotate(-45 18 32)"/><line x1="13" y1="37" x2="24" y2="26" stroke="#7d1622" stroke-width="3"/></svg>'},
+  note:{name:'Torn Note',icon:'<svg viewBox="0 0 48 48"><path d="M12 5 L34 5 L40 13 L38 43 L13 41 L10 20Z" fill="#f3e5c3" stroke="#b39b6b" stroke-width="2"/><g stroke="#8a6a38" stroke-width="2.4"><line x1="16" y1="17" x2="33" y2="16"/><line x1="16" y1="24" x2="34" y2="23"/><line x1="16" y1="31" x2="28" y2="30"/></g></svg>'},
+  fuse:{name:'Glass Fuse',icon:'<svg viewBox="0 0 48 48"><rect x="14" y="17" width="20" height="14" rx="3" fill="#bfe3ff" opacity=".85" stroke="#7fb6d9" stroke-width="2"/><path d="M14 24 L21 24 L24 19 L27 29 L30 24 L34 24" fill="none" stroke="#e08a2c" stroke-width="2.6"/><rect x="6" y="16" width="8" height="16" rx="2" fill="#c9cedb"/><rect x="34" y="16" width="8" height="16" rx="2" fill="#c9cedb"/></svg>'},
+  exitKey:{name:'Exit Key',icon:'<svg viewBox="0 0 48 48"><circle cx="14" cy="24" r="10" fill="none" stroke="#ffd982" stroke-width="5"/><line x1="23" y1="24" x2="44" y2="24" stroke="#ffd982" stroke-width="6" stroke-linecap="round"/><line x1="36" y1="24" x2="36" y2="34" stroke="#ffd982" stroke-width="5" stroke-linecap="round"/><line x1="43" y1="24" x2="43" y2="32" stroke="#ffd982" stroke-width="5" stroke-linecap="round"/></svg>'},
+  watch:{name:'Pocket Watch',icon:'<svg viewBox="0 0 48 48"><circle cx="24" cy="28" r="16" fill="#f3e8cd" stroke="#c9a24d" stroke-width="4"/><line x1="24" y1="28" x2="24" y2="18" stroke="#33200c" stroke-width="3"/><line x1="24" y1="28" x2="31" y2="32" stroke="#33200c" stroke-width="3"/><circle cx="24" cy="9" r="5" fill="none" stroke="#c9a24d" stroke-width="3.4"/></svg>'}
+};
+const S={started:false,over:false,paused:false,time:720,score:1000,hints:0,
+  inv:[],selected:null,flags:{},kpEntry:'',dial:[0,0,0],modal:null,shot:0};
+const F=S.flags;
+const has=id=>S.inv.includes(id);
+
+function fmt(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+function renderHUD(){
+  $('timerVal').textContent=fmt(Math.max(0,S.time));
+  $('timerVal').classList.toggle('danger',S.time<=60&&S.started&&!S.over);
+  $('scoreVal').textContent=S.score; $('hintVal').textContent=S.hints;
+}
+function narrate(txt){$('narrate').innerHTML=txt;}
+function log(txt){const d=document.createElement('div');d.innerHTML=txt;$('log').prepend(d);}
+function addScore(n){S.score+=n;renderHUD();}
+function renderInv(){
+  const box=$('slots'); box.innerHTML='';
+  for(let i=0;i<6;i++){
+    const id=S.inv[i], d=document.createElement('div');
+    d.className='slot '+(id?'filled':'empty')+(S.selected===id?' selected':'');
+    if(id){d.innerHTML=ITEMS[id].icon+'<div class="nm">'+ITEMS[id].name+'</div>';
+      d.title=ITEMS[id].name+' — click to select, then click where to use it';
+      d.onclick=()=>{ if(id==='note'){openNote();return;}
+        S.selected=(S.selected===id?null:id); sfx.click(); renderInv();
+        narrate(S.selected?('Selected <b>'+ITEMS[id].name+'</b>. Now click where to use it.'):'Put it away.'); };
+    }
+    box.appendChild(d);
+  }
+}
+function give(id,msg){ if(!has(id)){S.inv.push(id); renderInv(); sfx.pickup();}
+  if(msg)narrate(msg); }
+function take(id){S.inv=S.inv.filter(x=>x!==id); if(S.selected===id)S.selected=null; renderInv();}
+function objective(){
+  let t;
+  if(F.escaped)t='You escaped. The rain smells like freedom.';
+  else if(F.keypadDone&&F.chainOff)t='Push the door open!';
+  else if(F.keypadDone&&has('exitKey'))t='Use the Exit Key on the chained padlock.';
+  else if(F.chainOff)t='Chain off — now the keypad bolt. The stopped clock knows the code.';
+  else if(has('exitKey')&&F.fuseIn)t='Exit key in hand, keypad powered. Crack the door code — think about the stopped clock.';
+  else if(has('exitKey'))t='You have the Exit Key. The keypad still needs power.';
+  else if(F.fuseIn)t='Keypad powered. Still need the Exit Key — the safe holds it.';
+  else if(has('fuse'))t='Fit the fuse into the fuse box beside the door.';
+  else if(has('screwdriver')&&F.gotNote)t='A screwdriver, a note about colours… check the vent and the books.';
+  else if(F.cabinetOpen)t='Search the room. Something here opens the safe and powers the keypad.';
+  else if(has('brassKey'))t='A brass key! Find the lock it fits.';
+  else t='Search the room. Something small is hidden in plain sight.';
+  $('objectiveText').textContent=t;
+}
+function applyVisuals(){
+  $('drawerClosed').style.display=F.cabinetOpen?'none':'';
+  $('drawerOpen').style.display=F.cabinetOpen?'':'none';
+  $('ventCover').style.display=F.ventOpen?'none':'';
+  $('ventOpen').style.display=F.ventOpen?'':'none';
+  $('keySparkle').style.display=F.gotKey?'none':'';
+  $('safeClosed').style.display=F.safeOpen?'none':'';
+  $('safeOpen').style.display=F.safeOpen?'':'none';
+  $('chainGroup').style.display=F.chainOff?'none':'';
+  $('fuseLight').setAttribute('fill',F.fuseIn?'#57e389':'#5a2020');
+  $('keypadLight').setAttribute('fill',F.keypadDone?'#57e389':(F.fuseIn?'#ffb03a':'#5a2020'));
+  if(F.fuseIn)$('fuseSlot').innerHTML='<rect x="1076" y="172" width="18" height="28" rx="4" fill="#8c2233" stroke="#f2d98c" stroke-width="2"/>';
+  if(F.escaped||F.doorOpen){
+    $('doorGlow').style.display='';
+    $('doorLeaf').setAttribute('transform','translate(-64 0) skewY(4)');
+    $('chainGroup').style.display='none';
+  }
+  objective();
+}
+</script>
+
+<script>
+/* ---------- modals ---------- */
+function openModal(html,kind){
+  $('modalContent').innerHTML=html; $('modalOverlay').classList.add('open'); S.modal=kind||'info';
+}
+function closeModal(){$('modalOverlay').classList.remove('open');S.modal=null;sfx.click();}
+function infoPanel(title,body){
+  openModal('<div class="panel"><h2>'+title+'</h2><p>'+body+'</p>'+
+    '<button class="bigbtn closeX" onclick="closeModal()">Close</button>'+
+    '<div class="keys">Esc to close</div></div>');
+}
+function openNote(){
+  sfx.click();
+  openModal('<div><div class="paper">“If I ever lock myself out again —<br>'+
+    'the safe remembers the colours of my three favourite bindings:<br>'+
+    '<b style="color:#a31621">crimson</b>, then <b style="color:#1d4e9e">azure</b>, then <b style="color:#b07d10">gold</b>.<br>'+
+    'Count what is written on their spines.”'+
+    '<div class="sig">— E. Hartwell, clockmaker</div></div>'+
+    '<div style="text-align:center"><button class="bigbtn closeX" onclick="closeModal()">Pocket the note</button></div></div>','note');
+  if(!F.readNote){F.readNote=true;log('<b>Note:</b> safe code = crimson, azure, gold book spines, in that order.');objective();}
+}
+function openBooks(){
+  const rows=[
+    ['#a31621','7','<b style="color:#ff9aa5">Crimson</b> — “On Escapement &amp; Ruin”'],
+    ['#1d4e9e','2','<b style="color:#93b8ff">Azure</b> — “Tides of the Pendulum”'],
+    ['#d9a41e','9','<b style="color:#ffd982">Gold</b> — “The Gilded Hour”']];
+  openModal('<div class="panel" style="text-align:left"><h2 style="text-align:center">📚 The Bookshelf</h2>'+
+    '<p style="text-align:center">Hundreds of horology tomes. Three bindings stand out, each stamped with a number:</p>'+
+    rows.map(r=>'<div class="bookRow"><div class="spine" style="background:'+r[0]+'">'+r[1]+'</div><div>'+r[2]+'</div></div>').join('')+
+    '<p style="text-align:center;font-size:14px;color:#b39b6b">The rest are unnumbered, dusty, and deeply smug about it.</p>'+
+    '<div style="text-align:center"><button class="bigbtn closeX" onclick="closeModal()">Step back</button></div></div>','books');
+  if(!F.sawBooks){F.sawBooks=true;log('<b>Books:</b> crimson <b>7</b> · azure <b>2</b> · gold <b>9</b> on the spines.');}
+}
+function openClock(){
+  openModal('<div class="panel"><h2>🕰 The Stopped Clock</h2>'+
+    '<p>Its hands froze mid-tick, pendulum dead still.<br>'+
+    'The time reads <b style="color:#ffd982;font-size:26px">11:47</b> — and underneath, engraved:<br>'+
+    '<i>“TEMPVS FVGIT — time flies. Remember the hour I stopped.”</i></p>'+
+    '<button class="bigbtn closeX" onclick="closeModal()">Step back</button></div>','clock');
+  if(!F.sawClock){F.sawClock=true;log('<b>Wall clock</b> stopped at <b>11:47</b>. “Remember the hour I stopped.”');}
+}
+function openPainting(){
+  infoPanel('🖼 The Painting','A gilded landscape: green hills, a river, a low sun. '+
+    'In the top corner the artist dotted three tiny circles — '+
+    '<b style="color:#ff9aa5">crimson</b>, <b style="color:#93b8ff">azure</b>, <b style="color:#ffd982">gold</b> — '+
+    'like a signature… or a reminder of an order.');
+  if(!F.sawPainting){F.sawPainting=true;log('<b>Painting:</b> three dots — crimson, azure, gold, left to right.');}
+}
+/* keypad */
+function openKeypad(){
+  if(!F.fuseIn){
+    infoPanel('⌨ Door Keypad','Dead. No lights, no beeps — the keypad has <b>no power</b>. '+
+      'A fuse box hangs on the wall nearby, its slot empty.');
+    if(!F.sawDeadKeypad){F.sawDeadKeypad=true;log('<b>Keypad</b> has no power. The <b>fuse box</b> slot is empty.');}
+    return;
+  }
+  if(F.keypadDone){narrate('The keypad glows green. The electronic bolt is already open.');return;}
+  S.kpEntry='';
+  const btns=['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(k=>
+    '<button class="kpBtn" onclick="kpPress(\''+k+'\')">'+k+'</button>').join('');
+  openModal('<div id="keypadBox"><div style="text-align:center;letter-spacing:3px;color:#c9cedb;margin-bottom:10px">🔐 DOOR KEYPAD</div>'+
+    '<div id="kpDisplay">____</div><div class="kpGrid">'+btns+'</div>'+
+    '<div style="text-align:center"><button class="hbtn closeX" onclick="closeModal()">Step back (Esc)</button></div></div>','keypad');
+  kpRender();
+}
+function kpRender(){
+  const d=$('kpDisplay'); if(!d)return;
+  d.textContent=(S.kpEntry+'____').slice(0,4).split('').join('');
+}
+function kpPress(k){
+  if(S.modal!=='keypad')return;
+  sfx.beep();
+  if(k==='C')S.kpEntry='';
+  else if(k==='⌫')S.kpEntry=S.kpEntry.slice(0,-1);
+  else if(S.kpEntry.length<4)S.kpEntry+=k;
+  kpRender();
+  if(S.kpEntry.length===4){
+    if(S.kpEntry==='1147'){
+      F.keypadDone=true; sfx.unlock(); addScore(150);
+      log('<b>Keypad:</b> 1147 accepted — electronic bolt open. <b>+150</b>');
+      closeModal(); applyVisuals();
+      narrate('✅ <b>Click-whirr.</b> The electronic bolt slides open. '+(F.chainOff?'The door is free — push it!':'Only the chain padlock remains.'));
+      maybeEscape();
+    }else{
+      sfx.error(); addScore(-25);
+      const d=$('kpDisplay'); d.classList.add('err'); d.textContent='ERR!';
+      $('keypadBox').classList.add('shake');
+      narrate('❌ Wrong code. <b>-25 pts.</b> The clockmaker left the answer somewhere in plain sight…');
+      setTimeout(()=>{S.kpEntry='';const dd=$('kpDisplay');
+        if(dd){dd.classList.remove('err');kpRender();$('keypadBox').classList.remove('shake');}},750);
+    }
+  }
+}
+/* safe dial */
+function openSafe(){
+  if(F.safeOpen){narrate('The safe stands open and empty — apart from dust and smugness.');return;}
+  const wheels=[0,1,2].map(i=>
+    '<div class="wheel"><button onclick="dialTurn('+i+',1)">▲</button>'+
+    '<div class="num" id="dial'+i+'">'+S.dial[i]+'</div>'+
+    '<button onclick="dialTurn('+i+',-1)">▼</button></div>').join('');
+  openModal('<div class="panel"><h2>🔐 Dial Safe</h2>'+
+    '<p>Three brass wheels. Three numbers.<br><span style="color:#b39b6b;font-size:14px">Click ▲▼ or a wheel itself to turn it.</span></p>'+
+    '<div class="dialRow">'+wheels+'</div>'+
+    '<button class="bigbtn" onclick="dialTry()">Turn the handle</button><br>'+
+    '<button class="hbtn closeX" onclick="closeModal()">Step back (Esc)</button></div>','safe');
+  [0,1,2].forEach(i=>{$('dial'+i).style.cursor='pointer';
+    $('dial'+i).onclick=()=>dialTurn(i,1);});
+}
+function dialTurn(i,d){S.dial[i]=(S.dial[i]+d+10)%10;sfx.click();
+  const e=$('dial'+i); if(e)e.textContent=S.dial[i];}
+function dialTry(){
+  if(S.dial.join('')==='729'){
+    F.safeOpen=true; sfx.unlock(); addScore(200);
+    give('exitKey'); give('watch');
+    log('<b>Safe open!</b> Exit Key + a gold pocket watch. <b>+200</b>');
+    closeModal(); applyVisuals();
+    narrate('🎉 <b>The safe swings open!</b> Inside: the <b>Exit Key</b> — and a gold pocket watch (+bonus).');
+  }else{
+    sfx.error(); addScore(-25);
+    document.querySelector('#modalContent .panel').classList.add('shake');
+    narrate('❌ The handle refuses. <b>-25 pts.</b> Crimson, azure, gold — check the spines again.');
+    setTimeout(()=>{const p=document.querySelector('#modalContent .panel');
+      if(p)p.classList.remove('shake');},450);
+  }
+}
+function maybeEscape(){
+  if(F.keypadDone&&F.chainOff&&!F.escaped){
+    F.escaped=true; applyVisuals(); sfx.creak();
+    setTimeout(()=>endGame(true),900);
+  }
+}
+
+/* ---------- hotspot actions ---------- */
+function useOrAuto(itemId){ /* true if selected matches or nothing selected but owned */
+  if(S.selected===itemId)return true;
+  if(!S.selected&&has(itemId))return true;
+  return false;
+}
+function wrongItem(target){
+  narrate('The <b>'+ITEMS[S.selected].name+'</b> does nothing to the '+target+'. Think like a clockmaker.');
+  sfx.error();
+}
+const ACTIONS={
+  plant(){
+    if(!F.gotKey){
+      F.gotKey=true; give('brassKey'); applyVisuals();
+      log('Found a <b>Brass Key</b> buried in the plant soil.');
+      narrate('🌱 Digging in the plant soil, your fingers hit metal — a <b>Brass Key</b>, hidden in plain sight!');
+    }else narrate('Just soil and a very judgmental fern now.');
+  },
+  cabinet(){
+    if(F.cabinetOpen){narrate('The drawer hangs open, empty. The note and screwdriver were its only secrets.');return;}
+    if(useOrAuto('brassKey')){
+      F.cabinetOpen=true; take('brassKey'); sfx.unlock(); addScore(100);
+      give('screwdriver'); give('note'); applyVisuals();
+      log('<b>Cabinet open:</b> screwdriver + torn note. <b>+100</b>');
+      narrate('🗝 The brass key turns! Inside: a <b>Screwdriver</b> and a <b>Torn Note</b>. Click the note to read it.');
+    }else if(S.selected)wrongItem('cabinet drawer');
+    else{narrate('🔒 The cabinet drawer is locked. A small brass keyhole winks at you.');
+      if(!F.sawCabinet){F.sawCabinet=true;log('<b>Cabinet drawer</b> locked — needs a small brass key.');}}
+  },
+  vent(){
+    if(F.ventOpen){
+      if(!F.gotFuse){F.gotFuse=true;give('fuse');log('Took the <b>Glass Fuse</b> from the vent.');
+        narrate('⚡ Behind the vent grille: a spare <b>Glass Fuse</b>, taped there by a paranoid clockmaker.');}
+      else narrate('The vent is empty now, humming faintly with rain-sound.');
+      return;
+    }
+    if(useOrAuto('screwdriver')){
+      F.ventOpen=true; sfx.creak(); addScore(100); applyVisuals();
+      log('<b>Vent opened</b> with the screwdriver. Something glints inside. <b>+100</b>');
+      narrate('🔩 Four screws later, the vent cover swings open. Something glassy glints inside — click again to take it.');
+    }else if(S.selected)wrongItem('vent');
+    else{narrate('A vent grille, screwed shut at four corners. You need a tool for those screws.');
+      if(!F.sawVent){F.sawVent=true;log('<b>Vent</b> screwed shut — needs a screwdriver.');}}
+  },
+  fusebox(){
+    if(F.fuseIn){narrate('The fuse sits snug, light green. Power hums through the wall.');return;}
+    if(useOrAuto('fuse')){
+      F.fuseIn=true; take('fuse'); sfx.unlock(); addScore(150); applyVisuals();
+      log('<b>Fuse fitted</b> — the door keypad lights up. <b>+150</b>');
+      narrate('⚡ <b>Click-hum.</b> The fuse box light turns green — and across the wall, the door keypad wakes up.');
+    }else if(S.selected)wrongItem('fuse box');
+    else narrate('The fuse box slot is empty. No fuse, no keypad power. The clockmaker must keep a spare somewhere…');
+  },
+  safe(){ if(S.selected&&S.selected!=='note')wrongItem('safe'); else openSafe(); },
+  keypad(){ openKeypad(); },
+  door(){
+    if(F.escaped)return;
+    if(F.keypadDone&&F.chainOff){maybeEscape();return;}
+    if(!F.chainOff&&useOrAuto('exitKey')){
+      F.chainOff=true; take('exitKey'); sfx.unlock(); addScore(150); applyVisuals();
+      log('<b>Chain padlock removed</b> with the Exit Key. <b>+150</b>');
+      narrate('⛓ <b>The padlock springs open</b> and the chain slithers to the floor. '+
+        (F.keypadDone?'The door is free!':'Now only the electronic bolt — the keypad — holds it.'));
+      maybeEscape(); return;
+    }
+    if(S.selected&&S.selected!=='exitKey'){wrongItem('chained door');return;}
+    narrate('🚪 Chained, padlocked, <i>and</i> bolted by a keypad. '+
+      (F.keypadDone?'Bolt: open. Chain: still on.':F.chainOff?'Chain: off. Bolt: still shut.':
+       'The clockmaker really did not trust his guests.'));
+    if(!F.sawDoor){F.sawDoor=true;log('<b>Exit door:</b> chain padlock (needs a key) + keypad bolt (needs power + code).');}
+  },
+  books(){openBooks();},
+  clock(){openClock();},
+  painting(){openPainting();},
+  window(){narrate('🌧 Rain, rooftops, one smug moon. The window is barred with iron scrollwork — no way out that way.');
+    sfx.fire();},
+  fireplace(){narrate('🔥 Warm and crackling. The mantel clocks all show different times — decoys, every one. Only the big wall clock matters.');
+    sfx.fire();},
+  desk(){narrate('⚙ Gears, tweezers, a half-repaired movement. A pencil sketch shows three coloured dots: crimson, azure, gold.');
+    if(!F.sawDesk){F.sawDesk=true;log('<b>Workbench sketch:</b> crimson · azure · gold dots again.');}},
+  armchair(){narrate('🛋 A worn leather armchair. Under the cushion: crumbs, a button, and absolutely no key. You checked twice.');},
+  rug(){narrate('🐱 The cat opens one eye, judges your escape attempt, and goes back to sleep. The rug corner hides nothing but dust.');}
+};
+</script>
+
+<script>
+/* ---------- hints ---------- */
+function hintText(){
+  if(!F.gotKey)return 'Something glints where green things grow. Dig where the fern lives.';
+  if(!F.cabinetOpen)return 'A brass key wants a brass keyhole. The cabinet drawer, perhaps?';
+  if(!F.readNote)return 'Read the torn note in your inventory — it talks about colours.';
+  if(!F.ventOpen)return 'Four screws on the vent. You are carrying exactly the tool for them.';
+  if(!F.gotFuse)return 'The open vent is hiding something glassy. Reach in.';
+  if(!F.fuseIn)return 'The fuse belongs in the fuse box beside the door. Power first, codes second.';
+  if(!F.safeOpen)return 'Crimson, azure, gold — read the numbers on those book spines, in that order, and turn the safe wheels.';
+  if(!F.keypadDone)return 'The big clock stopped at a time. Four digits, hour then minutes, no colon.';
+  if(!F.chainOff)return 'The Exit Key from the safe fits the chain padlock on the door.';
+  return 'Everything is open. Push the door and run.';
+}
+$('hintBtn').onclick=()=>{
+  if(!S.started||S.over)return;
+  S.hints++; addScore(-75); sfx.click();
+  narrate('💡 <b>Hint:</b> '+hintText()+' <span style="color:#b39b6b">(-75 pts)</span>');
+  log('<b>Hint used:</b> '+hintText());
+};
+
+/* ---------- timer / ending ---------- */
+let timerInt=null;
+function startTimer(){
+  clearInterval(timerInt);
+  timerInt=setInterval(()=>{
+    if(!S.started||S.paused||S.over||S.shot)return;
+    S.time--; renderHUD();
+    if(S.time%2===0)sfx.tick();
+    if(S.time===60)narrate('⏰ <b>One minute!</b> The ticking sounds almost pleased with itself.');
+    if(S.time<=0){S.time=0;renderHUD();endGame(false);}
+  },1000);
+}
+function grade(){
+  if(S.time>=420&&S.hints<=1)return'S';
+  if(S.time>=300&&S.hints<=3)return'A';
+  if(S.time>=150)return'B';
+  return'C';
+}
+function endGame(won){
+  if(S.over)return; S.over=true; clearInterval(timerInt);
+  if(won){
+    const bonus=S.time*2+(has('watch')?250:0);
+    S.score+=bonus; renderHUD(); sfx.success();
+    $('endPanel').innerHTML='<div style="font-size:15px;letter-spacing:5px;color:#b39b6b">THE DOOR SWINGS OPEN</div>'+
+      '<h2 style="font-size:40px">🎉 You Escaped!</h2><div class="grade">'+grade()+'</div>'+
+      '<p>Rain on your face, freedom in your lungs — and a very annoyed cat behind you.</p>'+
+      '<div class="endstats"><div><div class="lab">Time Left</div><div class="val">'+fmt(S.time)+'</div></div>'+
+      '<div><div class="lab">Hints</div><div class="val">'+S.hints+'</div></div>'+
+      '<div><div class="lab">Final Score</div><div class="val">'+S.score+'</div></div></div>'+
+      '<p style="font-size:14px;color:#b39b6b">Includes +'+bonus+' time/watch bonus.</p>'+
+      '<button class="bigbtn" onclick="location.reload()">↻ Play Again</button>';
+  }else{
+    sfx.error();
+    $('endPanel').innerHTML='<h2 style="font-size:40px">⏰ Time\'s Up</h2>'+
+      '<p>The last clock stops. The study keeps its guest a little longer…<br>'+
+      'The plant, the colours, the stopped hour — they were all in plain sight.</p>'+
+      '<div class="endstats"><div><div class="lab">Score</div><div class="val">'+S.score+'</div></div>'+
+      '<div><div class="lab">Hints</div><div class="val">'+S.hints+'</div></div></div>'+
+      '<button class="bigbtn" onclick="location.reload()">↻ Try Again</button>';
+  }
+  $('endOverlay').classList.add('open');
+}
+
+/* ---------- controls ---------- */
+$('startBtn').onclick=()=>{
+  audio(); sfx.unlock();
+  $('titleOverlay').classList.remove('open');
+  S.started=true; startTimer(); renderHUD();
+  narrate('🔒 The lock clicks. <b>12 minutes.</b> Search the room — start with anything that glints.');
+  log('Locked in. <b>12:00</b> on the clock. The door has a chain <i>and</i> a keypad.');
+};
+function togglePause(force){
+  if(!S.started||S.over)return;
+  S.paused=(force!==undefined?force:!S.paused);
+  $('pauseOverlay').classList.toggle('open',S.paused);
+}
+$('pauseBtn').onclick=()=>togglePause();
+$('resumeBtn').onclick=()=>togglePause(false);
+function toggleMute(){
+  muted=!muted;
+  $('muteBtn').innerHTML=muted?'🔇 Muted':'🔊 Sound';
+  if(!muted)sfx.click();
+}
+$('muteBtn').onclick=toggleMute;
+$('restartBtn').onclick=()=>location.reload();
+$('modalOverlay').addEventListener('click',e=>{if(e.target.id==='modalOverlay')closeModal();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ if(S.modal)closeModal(); else if(S.paused)togglePause(false); }
+  else if(e.key==='h'||e.key==='H')$('hintBtn').click();
+  else if(e.key==='m'||e.key==='M')toggleMute();
+  else if(e.key==='p'||e.key==='P')togglePause();
+  else if(S.modal==='keypad'&&/^[0-9]$/.test(e.key))kpPress(e.key);
+  else if(S.modal==='keypad'&&e.key==='Backspace')kpPress('⌫');
+});
+
+/* ---------- hotspots + tooltip ---------- */
+const stage=$('stage'), tip=$('tooltip');
+document.querySelectorAll('.hotspot').forEach(h=>{
+  h.addEventListener('mouseenter',()=>{tip.textContent=h.dataset.label;tip.style.opacity=1;});
+  h.addEventListener('mouseleave',()=>{tip.style.opacity=0;});
+  h.addEventListener('mousemove',e=>{
+    const r=stage.getBoundingClientRect();
+    tip.style.left=Math.min(r.width-170,e.clientX-r.left+16)+'px';
+    tip.style.top=(e.clientY-r.top-38)+'px';
+  });
+  h.addEventListener('click',()=>{
+    if(!S.started||S.over||S.paused)return;
+    audio(); sfx.click();
+    const fn=ACTIONS[h.dataset.id]; if(fn)fn();
+    objective();
+  });
+});
+
+/* ---------- screenshot states (?shot=1..4) ---------- */
+function shotSetup(n){
+  S.shot=n; S.started=true;
+  if(n===1){
+    S.started=false;
+    $('titleOverlay').classList.add('open');
+    narrate('The door clicks shut behind you. Somewhere, a clock begins to tick…');
+    log('Locked in. <b>12:00</b> on the clock. The door has a chain <i>and</i> a keypad.');
+  }
+  if(n>=2){
+    Object.assign(F,{gotKey:true,cabinetOpen:true,gotNote:true,readNote:true,sawBooks:true,sawClock:true,ventOpen:true,gotFuse:true});
+    S.inv=['screwdriver','note','fuse']; S.time=577; S.score=1200; S.hints=1;
+    log('<b>Wall clock</b> stopped at <b>11:47</b>. “Remember the hour I stopped.”');
+    log('<b>Books:</b> crimson <b>7</b> · azure <b>2</b> · gold <b>9</b> on the spines.');
+    log('<b>Vent opened</b> — took the <b>Glass Fuse</b>.');
+    narrate('⚡ Fuse in hand. The keypad by the door is still dark — fit the fuse and wake it up.');
+  }
+  if(n>=3){
+    Object.assign(F,{fuseIn:true,safeOpen:true});
+    S.inv=['screwdriver','note','exitKey','watch']; S.time=431; S.score=1750; S.hints=1;
+    log('<b>Safe open!</b> Exit Key + a gold pocket watch. <b>+200</b>');
+    log('<b>Fuse fitted</b> — the door keypad lights up. <b>+150</b>');
+    narrate('⌨ The keypad hums awake. Four digits… the stopped clock knows them.');
+    openKeypad(); S.kpEntry='11'; kpRender();
+  }
+  if(n===4){
+    closeModal();
+    Object.assign(F,{keypadDone:true,chainOff:true,escaped:true,doorOpen:true});
+    S.inv=['screwdriver','note','watch']; S.time=388; S.score=2326; S.hints=1;
+    narrate('🌧 Rain on your face. Freedom. The cat remains unimpressed.');
+    $('endPanel').innerHTML='<div style="font-size:15px;letter-spacing:5px;color:#b39b6b">THE DOOR SWINGS OPEN</div>'+
+      '<h2 style="font-size:40px">🎉 You Escaped!</h2><div class="grade">S</div>'+
+      '<p>Rain on your face, freedom in your lungs — and a very annoyed cat behind you.</p>'+
+      '<div class="endstats"><div><div class="lab">Time Left</div><div class="val">06:28</div></div>'+
+      '<div><div class="lab">Hints</div><div class="val">1</div></div>'+
+      '<div><div class="lab">Final Score</div><div class="val">2326</div></div></div>'+
+      '<button class="bigbtn" onclick="location.reload()">↻ Play Again</button>';
+    $('endOverlay').classList.add('open');
+  }
+  renderInv(); renderHUD(); applyVisuals();
+}
+
+/* ---------- init ---------- */
+renderInv(); renderHUD(); applyVisuals();
+const shotParam=new URLSearchParams(location.search).get('shot');
+if(shotParam)shotSetup(parseInt(shotParam,10));
+else $('titleOverlay').classList.add('open');
+</script>
+</body>
+</html>
